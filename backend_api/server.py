@@ -25,6 +25,8 @@ Environment variables:
   - BIBLIONX_TRUST_PROXY   '1' to take the client IP from X-Forwarded-For (default off)
   - BIBLIONX_METRICS       '1'/'0' to enable/disable GET /api/v1/metrics
                            (default: on only when bound to localhost)
+  - BIBLIONX_SMTP_USERNAME Gmail account used to send suggestion emails
+  - BIBLIONX_SMTP_APP_PASSWORD Gmail app password (never commit or log it)
 """
 
 import os
@@ -37,6 +39,13 @@ import hashlib
 import threading
 import mimetypes
 import urllib.parse
+import email
+import email.policy
+import smtplib
+import ssl
+from email.message import EmailMessage
+from email.parser import BytesParser
+from datetime import datetime, timezone
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -80,6 +89,23 @@ METRICS_ENABLED = (_metrics_env == "1") if _metrics_env in ("0", "1") else HOST 
 
 MAX_BODY_BYTES = 64 * 1024
 MAX_TEXT_CHARS = 2000
+MAX_SUGGESTION_BYTES = 17 * 1024 * 1024
+SUGGESTIONS_DIR = os.path.join(ROOT_DIR, "data", "suggestions")
+SUGGESTION_UPLOADS_DIR = os.path.join(SUGGESTIONS_DIR, "uploads")
+SUGGESTION_RECIPIENT = "traductorlsrd@gmail.com"
+SMTP_HOST = os.environ.get("BIBLIONX_SMTP_HOST", "smtp.gmail.com")
+SMTP_PORT = _env_int("BIBLIONX_SMTP_PORT", 587)
+SMTP_USERNAME = os.environ.get("BIBLIONX_SMTP_USERNAME", "").strip()
+SMTP_APP_PASSWORD = os.environ.get("BIBLIONX_SMTP_APP_PASSWORD", "").replace(" ", "")
+SUGGESTIONS_LOCK = threading.Lock()
+ALLOWED_UPLOAD_TYPES = {
+    "image/png": ".png",
+    "image/jpeg": ".jpg",
+    "image/gif": ".gif",
+    "image/webp": ".webp",
+    "video/mp4": ".mp4",
+    "video/webm": ".webm",
+}
 
 IMAGES_DIR = os.path.abspath(os.environ.get("BIBLIONX_IMAGES_DIR")
                              or os.path.join(ROOT_DIR, "extracted_images"))
@@ -410,8 +436,157 @@ class LSRDApiHandler(BaseHTTPRequestHandler):
 
         self._send_json(404, {"status": "error", "message": "Not found"})
 
+    def _post_suggestion(self):
+        if not SMTP_USERNAME or not SMTP_APP_PASSWORD:
+            self._send_json(503, {
+                "error": "El envío de sugerencias no está configurado. No se envió el archivo."
+            })
+            return
+
+        try:
+            content_length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            self._send_json(400, {"error": "Invalid Content-Length header"})
+            return
+        if content_length <= 0 or content_length > MAX_SUGGESTION_BYTES:
+            self._send_json(413, {"error": f"El archivo excede el límite de {MAX_SUGGESTION_BYTES // 1024 // 1024} MB"})
+            return
+
+        content_type = self.headers.get("Content-Type", "")
+        if not content_type.lower().startswith("multipart/form-data"):
+            self._send_json(400, {"error": "Se requiere multipart/form-data"})
+            return
+        raw = self.rfile.read(content_length)
+        message = BytesParser(policy=email.policy.default).parsebytes(
+            b"Content-Type: " + content_type.encode("ascii", "replace") + b"\r\n\r\n" + raw
+        )
+        if not message.is_multipart():
+            self._send_json(400, {"error": "Formulario inválido"})
+            return
+
+        fields = {}
+        uploads = []
+        for part in message.iter_parts():
+            name = part.get_param("name", header="content-disposition")
+            filename = part.get_filename()
+            if name and not filename:
+                fields[name] = part.get_payload(decode=True).decode("utf-8", "replace").strip()
+            elif name and filename:
+                payload = part.get_payload(decode=True) or b""
+                uploads.append((filename, part.get_content_type(), payload))
+
+        word = fields.get("palabra", "").strip()
+        comment = fields.get("comentario", "").strip()
+        if len(word) < 1 or len(word) > 100:
+            self._send_json(400, {"error": "La palabra debe tener entre 1 y 100 caracteres"})
+            return
+        if len(comment) < 10 or len(comment) > 3000:
+            self._send_json(400, {"error": "El comentario debe tener entre 10 y 3000 caracteres"})
+            return
+        if not uploads:
+            self._send_json(400, {"error": "Adjunta una imagen, GIF o video"})
+            return
+        if len(uploads) > 1:
+            self._send_json(400, {"error": "Adjunta solo un archivo"})
+            return
+
+        filename, mime_type, payload = uploads[0]
+        if mime_type not in ALLOWED_UPLOAD_TYPES:
+            self._send_json(415, {"error": "Formato no permitido"})
+            return
+        if not payload:
+            self._send_json(400, {"error": "El archivo está vacío"})
+            return
+
+        os.makedirs(SUGGESTION_UPLOADS_DIR, exist_ok=True)
+        now = datetime.now(timezone.utc)
+        suffix = uuid.uuid4().hex[:12]
+        suggestion_id = f"BXL-{now.strftime('%Y%m%d')}-{suffix.upper()}"
+        safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", os.path.basename(filename))[:150]
+        stored_name = suggestion_id + "-" + safe_name
+        stored_path = os.path.join(SUGGESTION_UPLOADS_DIR, stored_name)
+        with open(stored_path, "wb") as fh:
+            fh.write(payload)
+
+        record = {
+            "id": suggestion_id,
+            "tipo": "nueva_sena",
+            "palabra": word,
+            "comentario": comment,
+            "archivo": stored_name,
+            "tipo_archivo": mime_type,
+            "estado": "pendiente",
+            "created_at": now.isoformat(),
+        }
+        records_path = os.path.join(SUGGESTIONS_DIR, "suggestions.json")
+        try:
+            with SUGGESTIONS_LOCK:
+                records = []
+                if os.path.isfile(records_path):
+                    with open(records_path, "r", encoding="utf-8") as fh:
+                        records = json.load(fh)
+                    if not isinstance(records, list):
+                        raise ValueError("Suggestion store must contain a JSON list")
+                records.append(record)
+                self._write_suggestions(records_path, records)
+
+            msg = EmailMessage()
+            msg["Subject"] = "[Biblionx] Nueva seña sugerida: " + word.replace("\r", " ").replace("\n", " ")[:100]
+            msg["From"] = SMTP_USERNAME
+            msg["To"] = SUGGESTION_RECIPIENT
+            msg.set_content(
+                "Nueva propuesta de seña recibida.\n\n"
+                f"Identificador: {suggestion_id}\n"
+                f"Palabra o frase: {word}\n"
+                f"Comentario sobre el movimiento:\n{comment}\n\n"
+                f"Recibida: {now.isoformat()}\n"
+            )
+            maintype, subtype = mime_type.split("/", 1)
+            msg.add_attachment(payload, maintype=maintype, subtype=subtype,
+                               filename=safe_name)
+            context = ssl.create_default_context()
+            with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=20) as smtp:
+                smtp.starttls(context=context)
+                smtp.login(SMTP_USERNAME, SMTP_APP_PASSWORD)
+                smtp.send_message(msg)
+
+            record["estado"] = "enviada"
+            record["email_sent_at"] = datetime.now(timezone.utc).isoformat()
+            with SUGGESTIONS_LOCK:
+                with open(records_path, "r", encoding="utf-8") as fh:
+                    records = json.load(fh)
+                for existing in records:
+                    if existing.get("id") == suggestion_id:
+                        existing.update(record)
+                        break
+                self._write_suggestions(records_path, records)
+        except (OSError, ValueError, json.JSONDecodeError, smtplib.SMTPException) as exc:
+            self.log_error("suggestion email delivery failed (%s)", type(exc).__name__)
+            self._send_json(502, {
+                "error": "No se pudo enviar el correo. La sugerencia quedó guardada localmente.",
+                "id": suggestion_id,
+                "saved": True,
+            })
+            return
+
+        self._send_json(201, {
+            "status": "success",
+            "id": suggestion_id,
+            "message": f"Sugerencia enviada a {SUGGESTION_RECIPIENT} para revisión",
+        })
+
+    @staticmethod
+    def _write_suggestions(path, records):
+        temp_path = path + ".tmp"
+        with open(temp_path, "w", encoding="utf-8") as fh:
+            json.dump(records, fh, ensure_ascii=False, indent=2)
+        os.replace(temp_path, path)
+
     def _post(self):
         path = urllib.parse.urlparse(self.path).path
+        if path == "/api/v1/suggestions":
+            self._post_suggestion()
+            return
         if path != "/api/v1/translate":
             self._send_json(404, {"status": "error", "message": "Not found"})
             return

@@ -10,14 +10,31 @@ python backend_api/server.py          # http://127.0.0.1:8000/app/
 
 Health check: `curl http://127.0.0.1:8000/api/v1/health`.
 
-## 2. Sign images (not in git)
+## 2. Suggestion mailbox email
+
+The suggestion form sends the new-sign proposal, comment, and uploaded image/GIF/video to
+`traductorlsrd@gmail.com`. Configure a Google App Password (not the account password) and set these
+environment variables before starting the server:
+
+```powershell
+$env:BIBLIONX_SMTP_USERNAME = "your-sending-gmail@gmail.com"
+$env:BIBLIONX_SMTP_APP_PASSWORD = "your-google-app-password"
+python backend_api/server.py
+```
+
+The app password is a secret: do not commit it or paste it into source files. SMTP uses
+`smtp.gmail.com:587` with STARTTLS by default. Without these credentials, the API rejects submissions
+instead of claiming that an email was sent. The local submission and uploaded file are retained if
+SMTP fails after a proposal is recorded.
+
+## 3. Sign images (not in git)
 
 The sign images (`extracted_images/`) were only extraction artifacts used to build `lsrd_dictionary.db`.
 They are **not** in the repository. To show images, provide the folder from the original extraction and
 point `BIBLIONX_IMAGES_DIR` at it (default: `<repo root>/extracted_images`). Without images, translations
 still work: each sign gets `"image_available": false` and the UI shows a text card (word + movement description).
 
-## 3. Docker
+## 4. Docker
 
 ```bash
 docker build -t biblionx-lsrd .
@@ -29,7 +46,7 @@ docker run -d --name biblionx -p 8000:8000 \
 The container runs as a non-root user, binds `0.0.0.0:8000`, and has a `HEALTHCHECK` on `/api/v1/health`.
 `--env-file .env` is optional; omit it to run without the AI fallback.
 
-## 4. Docker Compose with domain and HTTPS
+## 5. Docker Compose with domain and HTTPS
 
 Point a DNS A/AAAA record at the server and open ports 80 and 443.
 
@@ -44,7 +61,7 @@ Caddy obtains and renews certificates automatically. The `app` service is only r
 compose network (not published on the host). `BIBLIONX_TRUST_PROXY=1` makes the app use the client IP
 forwarded by Caddy (needed for per-client rate limiting).
 
-## 5. Environment variables
+## 6. Environment variables
 
 See `.env.example` for the full, commented list (LLM provider, model, keys, `BIBLIONX_LLM_MAX_CALLS`,
 `BIBLIONX_LLM_RATE_PER_MIN`, `BIBLIONX_CORS_ORIGIN`). Deployment-related:
@@ -56,12 +73,14 @@ See `.env.example` for the full, commented list (LLM provider, model, keys, `BIB
 | `BIBLIONX_IMAGES_DIR` | `<repo>/extracted_images` (`/data/images` in Docker) | Sign images folder |
 | `BIBLIONX_TRUST_PROXY` | `0` (`1` in compose) | Trust forwarded client IP from the reverse proxy |
 | `BIBLIONX_CORS_ORIGIN` | unset (same-origin) | Comma-separated allowed origins, or `*` |
+| `BIBLIONX_SMTP_USERNAME` | unset | Gmail sender account for the suggestion mailbox |
+| `BIBLIONX_SMTP_APP_PASSWORD` | unset | Google App Password (secret; required for suggestion delivery) |
 | `BIBLIONX_DOMAIN` | required in compose | Public domain for Caddy HTTPS |
 | `BIBLIONX_IMAGES_HOST_DIR` | `../extracted_images` | Host folder mounted read-only (compose only) |
 
 The browser extension calls the API from its service worker (host permissions), so it needs no CORS.
 
-## 6. AI fallback cost guard
+## 7. AI fallback cost guard
 
 There is no default cap on AI calls (`BIBLIONX_LLM_MAX_CALLS=0` = unlimited) so demos can translate
 broadly; results are cached. For any public deployment:

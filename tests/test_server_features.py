@@ -155,6 +155,29 @@ class MissingImagesTests(ServerCase):
         self.assertEqual(self.request("GET", "/extracted_images/1.png")[0], 404)
 
 
+class SuggestionMailConfigurationTests(ServerCase):
+    ENV = {
+        "BIBLIONX_RATE_PER_MIN": "0",
+        "BIBLIONX_SMTP_USERNAME": "",
+        "BIBLIONX_SMTP_APP_PASSWORD": "",
+    }
+
+    def test_suggestion_is_not_accepted_without_email_configuration(self):
+        status, _, body = self.request(
+            "POST", "/api/v1/suggestions", b"",
+            {"Content-Type": "multipart/form-data; boundary=unused"},
+        )
+        self.assertEqual(status, 503)
+        self.assertIn("No se envió el archivo", json.loads(body)["error"])
+
+    def test_form_only_offers_new_sign_suggestions(self):
+        _, _, body = self.request("GET", "/app/")
+        page = body.decode("utf-8")
+        self.assertIn('value="nueva_sena"', page)
+        self.assertNotIn('value="correccion"', page)
+        self.assertNotIn('value="expansion"', page)
+
+
 class ImagePresentTests(ServerCase):
     """Uses a tiny committed fixture, so it always runs (no local images needed)."""
     FIXTURES = os.path.join(_common.ROOT, "tests", "fixtures", "images")

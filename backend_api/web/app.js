@@ -278,5 +278,32 @@
     }
     else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); }
   });
+
+  /* ---------- suggestion mailbox ---------- */
+  $('suggestionForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var form = e.currentTarget;
+    var submit = $('suggestionSubmit');
+    var status = $('suggestionStatus');
+    submit.disabled = true;
+    status.textContent = 'Enviando sugerencia…';
+    status.classList.remove('error');
+    fetch('/api/v1/suggestions', {
+      method: 'POST',
+      body: new FormData(form)
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (!r.ok) throw new Error(d.error || ('Error HTTP ' + r.status));
+        return d;
+      });
+    }).then(function (d) {
+      status.textContent = d.message + '. Identificador: ' + d.id;
+      status.classList.remove('error');
+      form.reset();
+    }).catch(function (err) {
+      status.textContent = 'No se pudo enviar: ' + err.message;
+      status.classList.add('error');
+    }).then(function () { submit.disabled = false; });
+  });
   updateCount();
 })();
