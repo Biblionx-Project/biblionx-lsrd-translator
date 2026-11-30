@@ -163,9 +163,26 @@ class SuggestionMailConfigurationTests(ServerCase):
     }
 
     def test_suggestion_is_not_accepted_without_email_configuration(self):
+        boundary = "----BiblionxSuggestionTest"
+        body = (
+            f"--{boundary}\r\n"
+            'Content-Disposition: form-data; name="tipo"\r\n\r\n'
+            "nueva_sena\r\n"
+            f"--{boundary}\r\n"
+            'Content-Disposition: form-data; name="palabra"\r\n\r\n'
+            "prueba\r\n"
+            f"--{boundary}\r\n"
+            'Content-Disposition: form-data; name="comentario"\r\n\r\n'
+            "Descripción de movimiento para prueba.\r\n"
+            f"--{boundary}\r\n"
+            'Content-Disposition: form-data; name="archivo"; filename="test.png"\r\n'
+            "Content-Type: image/png\r\n\r\n"
+            "fake image data\r\n"
+            f"--{boundary}--\r\n"
+        ).encode("utf-8")
         status, _, body = self.request(
-            "POST", "/api/v1/suggestions", b"",
-            {"Content-Type": "multipart/form-data; boundary=unused"},
+            "POST", "/api/v1/suggestions", body,
+            {"Content-Type": f"multipart/form-data; boundary={boundary}"},
         )
         self.assertEqual(status, 503)
         self.assertIn("No se envió el archivo", json.loads(body)["error"])

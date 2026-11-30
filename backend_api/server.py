@@ -437,12 +437,6 @@ class LSRDApiHandler(BaseHTTPRequestHandler):
         self._send_json(404, {"status": "error", "message": "Not found"})
 
     def _post_suggestion(self):
-        if not SMTP_USERNAME or not SMTP_APP_PASSWORD:
-            self._send_json(503, {
-                "error": "El envío de sugerencias no está configurado. No se envió el archivo."
-            })
-            return
-
         try:
             content_length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
@@ -496,6 +490,11 @@ class LSRDApiHandler(BaseHTTPRequestHandler):
             return
         if not payload:
             self._send_json(400, {"error": "El archivo está vacío"})
+            return
+        if not SMTP_USERNAME or not SMTP_APP_PASSWORD:
+            self._send_json(503, {
+                "error": "El envío de sugerencias no está configurado. No se envió el archivo."
+            })
             return
 
         os.makedirs(SUGGESTION_UPLOADS_DIR, exist_ok=True)
