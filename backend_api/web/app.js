@@ -296,8 +296,8 @@
         if (!r.ok) throw new Error(d.error || ('Error HTTP ' + r.status));
         return d;
       });
-    }).then(function (d) {
-      status.textContent = d.message + '. Identificador: ' + d.id;
+    }).then(function () {
+      status.textContent = 'Sugerencia enviada correctamente.';
       status.classList.remove('error');
       form.reset();
     }).catch(function (err) {
