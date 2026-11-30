@@ -80,12 +80,22 @@ class ServerTests(unittest.TestCase):
             self.assertIn(key, data["secuencia_senas"][0])
 
     def test_translate_validation(self):
-        self.assertEqual(self.post_text("   ")[0], 400)
-        self.assertEqual(self.request("POST", "/api/v1/translate", b"not json", JSON_HDR)[0], 400)
-        self.assertEqual(self.request("POST", "/api/v1/translate", b"[1]", JSON_HDR)[0], 400)
+        status, _, body = self.post_text("   ")
+        self.assertEqual(status, 400)
+        self.assertEqual(json.loads(body)["error"], "El campo 'texto' es obligatorio en el contenido JSON")
+
+        status, _, body = self.request("POST", "/api/v1/translate", b"not json", JSON_HDR)
+        self.assertEqual(status, 400)
+        self.assertEqual(json.loads(body)["error"], "El contenido JSON no es válido")
+
+        status, _, body = self.request("POST", "/api/v1/translate", b"[1]", JSON_HDR)
+        self.assertEqual(status, 400)
+        self.assertEqual(json.loads(body)["error"], "El contenido JSON debe ser un objeto")
 
     def test_text_too_long_413(self):
-        self.assertEqual(self.post_text("a " * 1500)[0], 413)
+        status, _, body = self.post_text("a " * 1500)
+        self.assertEqual(status, 413)
+        self.assertIn("supera el máximo", json.loads(body)["error"])
 
     def test_oversize_body_413(self):
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
@@ -99,7 +109,9 @@ class ServerTests(unittest.TestCase):
             conn.close()
 
     def test_unknown_post_route_404(self):
-        self.assertEqual(self.request("POST", "/api/v1/nope", b"{}")[0], 404)
+        status, _, body = self.request("POST", "/api/v1/nope", b"{}")
+        self.assertEqual(status, 404)
+        self.assertEqual(json.loads(body)["message"], "No se encontró el recurso")
 
     def test_static_app(self):
         status, headers, body = self.request("GET", "/app/")

@@ -115,6 +115,9 @@ Load `browser_extension/` as an unpacked extension (`chrome://extensions`, Devel
 | `BIBLIONX_TRUST_PROXY` | `1` reads client IP from `X-Forwarded-For` | off |
 | `BIBLIONX_CORS_ORIGIN` | Allowed origins, comma-separated, or `*` | unset (same-origin only) |
 | `BIBLIONX_METRICS` | `1`/`0` enables or disables `/api/v1/metrics` | on for localhost only |
+| `BIBLIONX_SMTP_HOST`, `BIBLIONX_SMTP_PORT` | Gmail SMTP server and STARTTLS port for suggestion delivery | `smtp.gmail.com`, `587` |
+| `BIBLIONX_SMTP_USERNAME` | Gmail account used to authenticate and send suggestion emails | unset (mailbox disabled) |
+| `BIBLIONX_SMTP_APP_PASSWORD` | Google App Password; never use or commit your regular password | unset (mailbox disabled) |
 | `BIBLIONX_DOMAIN` | Public domain for Caddy HTTPS (Compose only) | required in Compose |
 | `BIBLIONX_IMAGES_HOST_DIR` | Host folder mounted as the images volume (Compose only) | `../extracted_images` |
 | `BIBLIONX_LLM_PROVIDER` | `anthropic`, `openai` or `ollama`; empty disables AI | empty (off) |
@@ -126,6 +129,10 @@ Load `browser_extension/` as an unpacked extension (`chrome://extensions`, Devel
 | `OLLAMA_URL` | Local Ollama endpoint | `http://127.0.0.1:11434` |
 
 See `.env.example`.
+
+The suggestion mailbox accepts new-sign proposals only and sends the uploaded file and movement
+description to `traductorlsrd@gmail.com`. Gmail SMTP credentials must be configured before submissions
+are accepted; see `docs/DEPLOYMENT.md`. Files and delivery status are also kept in `data/suggestions/`.
 
 ## Tests and evaluation
 

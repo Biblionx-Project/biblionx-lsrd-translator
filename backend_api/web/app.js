@@ -70,8 +70,8 @@
                                : 'Demasiadas solicitudes. Espera un momento y vuelve a intentarlo.');
       }
       return r.json().catch(function () { return {}; }).then(function (d) {
-        if (r.status >= 500) throw new Error('El servidor tuvo un problema (HTTP ' + r.status + '). Inténtalo de nuevo en unos minutos.');
-        if (!r.ok) throw new Error('la solicitud no es válida (HTTP ' + r.status + ').');
+        if (r.status >= 500) throw new Error('El servidor tuvo un problema (código HTTP ' + r.status + '). Inténtalo de nuevo en unos minutos.');
+        if (!r.ok) throw new Error('La solicitud no es válida (código HTTP ' + r.status + ').');
         return d;
       });
     }).then(function (data) {
@@ -277,6 +277,33 @@
       show(e.key === 'Home' ? 0 : state.groups[state.groups.length - 1].start);
     }
     else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); }
+  });
+
+  /* ---------- suggestion mailbox ---------- */
+  $('suggestionForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var form = e.currentTarget;
+    var submit = $('suggestionSubmit');
+    var status = $('suggestionStatus');
+    submit.disabled = true;
+    status.textContent = 'Enviando sugerencia…';
+    status.classList.remove('error');
+    fetch('/api/v1/suggestions', {
+      method: 'POST',
+      body: new FormData(form)
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (!r.ok) throw new Error(d.error || ('Error de HTTP ' + r.status));
+        return d;
+      });
+    }).then(function () {
+      status.textContent = 'Sugerencia enviada correctamente.';
+      status.classList.remove('error');
+      form.reset();
+    }).catch(function (err) {
+      status.textContent = 'No se pudo enviar: ' + err.message;
+      status.classList.add('error');
+    }).then(function () { submit.disabled = false; });
   });
   updateCount();
 })();

@@ -41,6 +41,23 @@
   </section>
 
   <p id="status" class="status" role="status" aria-live="polite"></p>
+  <details class="card suggestion-box">
+    <summary id="suggestionTitle">
+      <span>Buzón de sugerencias</span>
+      <span class="suggestion-summary-copy">Propón una nueva seña para incorporar al vocabulario LSRD.</span>
+    </summary>
+    <form id="suggestionForm">
+      <input type="hidden" name="tipo" value="nueva_sena">
+      <label class="label" for="suggestionWord">Palabra o frase</label>
+      <input id="suggestionWord" name="palabra" type="text" maxlength="100" required>
+      <label class="label" for="suggestionComment">Explicación del movimiento</label>
+      <textarea id="suggestionComment" name="comentario" rows="4" minlength="10" maxlength="3000" required></textarea>
+      <label class="label" for="suggestionFile">Imagen, GIF o video (máx. 17 MB)</label>
+      <input id="suggestionFile" name="archivo" type="file" accept="image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm" required>
+      <button id="suggestionSubmit" class="btn primary" type="submit">Enviar sugerencia</button>
+      <p id="suggestionStatus" class="status" role="status" aria-live="polite"></p>
+    </form>
+  </details>
   </div>
 
   <div class="output-col">

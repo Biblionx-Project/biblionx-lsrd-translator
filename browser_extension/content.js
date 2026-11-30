@@ -73,8 +73,8 @@
     fab = document.createElement("button");
     fab.type = "button";
     fab.className = "fab";
-    fab.setAttribute("aria-label", "Translate selection to LSRD");
-    fab.innerHTML = `<span class="dot">${ICONS.hand}</span>Translate to LSRD`;
+    fab.setAttribute("aria-label", "Traducir selección a LSRD");
+    fab.innerHTML = `<span class="dot">${ICONS.hand}</span>Traducir a LSRD`;
     const maxX = document.documentElement.scrollWidth - 210;
     fab.style.left = `${Math.max(8, Math.min(x + 8, maxX))}px`;
     fab.style.top = `${y + 12}px`;
@@ -212,7 +212,7 @@
         <header class="bar">
           <span class="logo" aria-hidden="true">${ICONS.hand}</span>
           <h2 class="title" id="bx-title">Biblionx LSRD</h2>
-          <button class="icon-btn" id="bx-close" type="button" aria-label="Close player">${ICONS.close}</button>
+          <button class="icon-btn" id="bx-close" type="button" aria-label="Cerrar reproductor">${ICONS.close}</button>
         </header>
         <div class="content" id="bx-body"></div>
         <div class="sr" id="bx-live" aria-live="polite"></div>
@@ -257,11 +257,11 @@
 
   /* ---------- States ---------- */
   function renderLoading() {
-    body().innerHTML = `<div class="state" role="status"><div class="spinner"></div><p>Translating to LSRD...</p></div>`;
+    body().innerHTML = `<div class="state" role="status"><div class="spinner"></div><p>Traduciendo a la LSRD...</p></div>`;
   }
   function renderError(title, detail, retry) {
     body().innerHTML = `<div class="state" role="alert">${ICONS.alert}<h4>${esc(title)}</h4><p>${esc(detail)}</p>
-      ${retry ? '<button class="cta" id="bx-retry" type="button">Try again</button>' : ""}</div>`;
+      ${retry ? '<button class="cta" id="bx-retry" type="button">Intentar de nuevo</button>' : ""}</div>`;
     const b = body().querySelector("#bx-retry");
     if (b) { b.addEventListener("click", () => translate(lastText, true)); b.focus(); }
   }
@@ -279,17 +279,17 @@
     catch (e) { res = { ok: false }; }
     if (!scrim) return;
     if (res && res.status === 429) {
-      const w = res.retryAfter ? ` Please wait about ${res.retryAfter} seconds.` : "";
-      renderError("Too many requests", `The translation service is busy.${w} Try again shortly.`, true);
+      const w = res.retryAfter ? ` Espera aproximadamente ${res.retryAfter} segundos.` : "";
+      renderError("Demasiadas solicitudes", `El servicio de traducción está ocupado.${w} Vuelve a intentarlo en unos momentos.`, true);
       return;
     }
     if (!res || !res.ok) {
-      renderError("Can't reach the translator", `Make sure the LSRD API is running at ${apiBase} and try again.`, true);
+      renderError("No se puede conectar con el traductor", `Asegúrate de que la API de LSRD esté activa en ${apiBase} y vuelve a intentarlo.`, true);
       return;
     }
     const list = res.data && res.data.secuencia_senas;
     if (!Array.isArray(list) || !list.length) {
-      renderError("No signs found", "There are no LSRD signs available for the selected text.", false);
+      renderError("No se encontraron señas", "No hay señas de la LSRD disponibles para el texto seleccionado.", false);
       return;
     }
     seq = list; idx = 0; elapsed = 0;
@@ -304,7 +304,7 @@
     if (!imageCache.has(url)) {
       const p = chrome.runtime.sendMessage({ type: "biblionx:image", url }).then((res) => {
         if (res && res.ok && res.dataUrl) return res.dataUrl;
-        throw new Error((res && res.error) || "image unavailable");
+        throw new Error((res && res.error) || "La imagen no está disponible");
       });
       p.catch(() => imageCache.delete(url));
       imageCache.set(url, p);
@@ -354,9 +354,9 @@
   // Badge only the non-deterministic matches. Morphology, phrases and dictionary
   // synonyms are exact lookups of a known form, so they get no badge.
   const MATCH_BADGES = {
-    fuzzy: { chip: "approx", label: "Approximate match" },
-    ai: { chip: "AI", label: "AI match" },
-    curated_synonym: { chip: "syn", label: "Synonym" },
+    fuzzy: { chip: "aprox.", label: "Coincidencia aproximada" },
+    ai: { chip: "IA", label: "Coincidencia con IA" },
+    curated_synonym: { chip: "sin.", label: "Sinónimo" },
   };
   function matchBadge(s) {
     return MATCH_BADGES[String(s.match_method || "").toLowerCase()] || null;
@@ -366,16 +366,16 @@
     body().innerHTML = `
       <div class="stage" id="bx-stage"></div>
       <div class="caption"><h3 class="word" id="bx-word"></h3><p class="desc" id="bx-desc"></p></div>
-      <div class="progress" role="progressbar" aria-label="Sequence progress" aria-valuemin="0" aria-valuemax="100"><i id="bx-bar"></i></div>
+      <div class="progress" role="progressbar" aria-label="Progreso de la secuencia" aria-valuemin="0" aria-valuemax="100"><i id="bx-bar"></i></div>
       <div class="controls">
-        <button class="btn" id="bx-prev" type="button" aria-label="Previous sign">${ICONS.prev}</button>
-        <button class="btn primary" id="bx-play" type="button" aria-label="Pause">${ICONS.pause}</button>
-        <button class="btn" id="bx-next" type="button" aria-label="Next sign">${ICONS.next}</button>
-        <label class="speed">Speed
-          <input id="bx-speed" type="range" min="${SPEEDS.min}" max="${SPEEDS.max}" step="${SPEEDS.step}" value="${speed}" aria-label="Playback speed">
+        <button class="btn" id="bx-prev" type="button" aria-label="Seña anterior">${ICONS.prev}</button>
+        <button class="btn primary" id="bx-play" type="button" aria-label="Pausar">${ICONS.pause}</button>
+        <button class="btn" id="bx-next" type="button" aria-label="Seña siguiente">${ICONS.next}</button>
+        <label class="speed">Velocidad
+          <input id="bx-speed" type="range" min="${SPEEDS.min}" max="${SPEEDS.max}" step="${SPEEDS.step}" value="${speed}" aria-label="Velocidad de reproducción">
           <output id="bx-speed-out">${speed}x</output></label>
       </div>
-      <div class="timeline" id="bx-timeline" role="list" aria-label="Sign timeline"></div>`;
+      <div class="timeline" id="bx-timeline" role="list" aria-label="Línea de tiempo de señas"></div>`;
     const q = (id) => body().querySelector(id);
     q("#bx-prev").addEventListener("click", () => goGroup(-1));
     q("#bx-next").addEventListener("click", () => goGroup(1));
@@ -389,12 +389,12 @@
       b.className = "chip" + (g.spelled ? " spell" : "");
       b.setAttribute("role", "listitem");
       const mb = g.spelled ? null : matchBadge(seq[g.start]);
-      const tag = g.spelled ? '<span class="tag">spelled</span>' : mb ? `<span class="tag ai">${esc(mb.chip)}</span>` : "";
+      const tag = g.spelled ? '<span class="tag">deletreo</span>' : mb ? `<span class="tag ai">${esc(mb.chip)}</span>` : "";
       b.innerHTML = `${esc(groupName(g))}${tag}`;
       const extra = g.spelled
-        ? `, fingerspelled word, ${g.letters.length} letter${g.letters.length === 1 ? "" : "s"}`
+        ? `, palabra deletreada, ${g.letters.length} ${g.letters.length === 1 ? "letra" : "letras"}`
         : mb ? `, ${mb.label.toLowerCase()}` : "";
-      b.setAttribute("aria-label", `Sign ${gi + 1} of ${groups.length}: ${groupName(g)}${extra}`);
+      b.setAttribute("aria-label", `Seña ${gi + 1} de ${groups.length}: ${groupName(g)}${extra}`);
       b.addEventListener("click", () => go(g.start));
       tl.appendChild(b);
     });
@@ -415,12 +415,12 @@
     const gi = gof[idx], g = groups[gi], pos = idx - g.start;
     const stage = q("#bx-stage");
     const badges = [];
-    if (s.es_deletreo) badges.push('<span class="badge spell">Fingerspelled</span>');
+    if (s.es_deletreo) badges.push('<span class="badge spell">Deletreo</span>');
     else if (matchBadge(s)) {
       const c = typeof s.confidence === "number" ? ` ${Math.round(s.confidence * 100)}%` : "";
       badges.push(`<span class="badge ai">${esc(matchBadge(s).label)}${c}</span>`);
     }
-    const counter = `${gi + 1} / ${groups.length}` + (g.spelled ? ` · letter ${pos + 1} of ${g.letters.length}` : "");
+    const counter = `${gi + 1} / ${groups.length}` + (g.spelled ? ` · letra ${pos + 1} de ${g.letters.length}` : "");
     const missing = s.image_available === false || !s.url_imagen;
     const url = missing ? "" : imgUrl(s.url_imagen);
     const letter = (chipLabel(s) || "?").charAt(0).toUpperCase();
@@ -428,7 +428,7 @@
       + `<div class="badges">${badges.join("")}</div><div class="counter">${esc(counter)}</div>`;
     const img = stage.querySelector("img");
     if (img) {
-      img.alt = g.spelled ? `LSRD fingerspelling: letter ${chipLabel(s)} of ${g.word}` : `LSRD sign for ${chipLabel(s)}`;
+      img.alt = g.spelled ? `Deletreo en LSRD: letra ${chipLabel(s)} de ${g.word}` : `Seña de LSRD para ${chipLabel(s)}`;
       const fallback = () => {
         if (!img.isConnected) return;
         const t = document.createElement("div");
@@ -443,10 +443,10 @@
     const word = q("#bx-word");
     if (g.spelled) {
       // Whole word under the hand-shape image, current letter highlighted.
-      word.setAttribute("aria-label", `${g.word}, fingerspelled`);
+      word.setAttribute("aria-label", `${g.word}, deletreada`);
       word.innerHTML = g.letters
         .map((ch, j) => `<span class="sl${j === pos ? " on" : ""}" aria-hidden="true">${esc(ch)}</span>`).join("");
-      q("#bx-desc").textContent = `${g.word} — fingerspelled (no sign in the official dictionary)`;
+      q("#bx-desc").textContent = `${g.word} — deletreo (no hay una seña en el diccionario oficial)`;
     } else {
       word.removeAttribute("aria-label");
       word.textContent = s.palabra_es || "";
@@ -463,8 +463,8 @@
     const live = scrim.querySelector("#bx-live");
     if (live && !playing) {
       live.textContent = g.spelled
-        ? `${g.word}, fingerspelled, letter ${chipLabel(s)}, ${pos + 1} of ${g.letters.length}, sign ${gi + 1} of ${groups.length}`
-        : `${chipLabel(s)}, sign ${gi + 1} of ${groups.length}`;
+        ? `${g.word}, deletreada, letra ${chipLabel(s)}, ${pos + 1} de ${g.letters.length}, seña ${gi + 1} de ${groups.length}`
+        : `${chipLabel(s)}, seña ${gi + 1} de ${groups.length}`;
     }
     updateBar();
   }
@@ -497,7 +497,7 @@
     const b = body() && body().querySelector("#bx-play");
     if (!b) return;
     b.innerHTML = playing ? ICONS.pause : ICONS.play;
-    b.setAttribute("aria-label", playing ? "Pause" : "Play");
+    b.setAttribute("aria-label", playing ? "Pausar" : "Reproducir");
   }
 
   function start() {

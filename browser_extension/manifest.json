@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Biblionx - Dominican Sign Language (LSRD) Translator",
+  "name": "Biblionx - Traductor de Lengua de Señas Dominicana",
   "version": "2.3.0",
-  "description": "Translate selected text into Dominican Sign Language (LSRD) with an accessible visual player.",
+  "description": "Traduce el texto seleccionado a Lengua de Señas Dominicana (LSRD) con un reproductor visual accesible.",
   "permissions": [
     "storage",
     "contextMenus",
@@ -25,7 +25,7 @@
     "service_worker": "background.js"
   },
   "action": {
-    "default_title": "Biblionx LSRD Translator",
+    "default_title": "Traductor Biblionx LSRD",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",
