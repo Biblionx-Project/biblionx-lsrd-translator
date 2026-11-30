@@ -6,7 +6,7 @@ chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
       id: MENU_ID,
-      title: "Translate to LSRD",
+      title: "Traducir a LSRD",
       contexts: ["selection"],
     });
   });
@@ -41,7 +41,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       clearTimeout(timer);
       if (!res.ok) {
         const retry = Number(res.headers.get("Retry-After")) || 0;
-        sendResponse({ ok: false, status: res.status, retryAfter: retry, error: `HTTP ${res.status}`, apiBase });
+        sendResponse({ ok: false, status: res.status, retryAfter: retry, error: `Error de HTTP ${res.status}`, apiBase });
         return;
       }
       sendResponse({ ok: true, data: await res.json(), apiBase });
@@ -70,13 +70,13 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       const { apiBase } = await getSettings();
       const target = new URL(String(msg.url || ""));
       if (target.origin !== new URL(apiBase).origin || !target.pathname.startsWith("/extracted_images/")) {
-        sendResponse({ ok: false, error: "URL not allowed" });
+        sendResponse({ ok: false, error: "La URL no está permitida" });
         return;
       }
       const res = await fetch(target.href);
       const type = res.headers.get("Content-Type") || "";
       if (!res.ok || !type.startsWith("image/")) {
-        sendResponse({ ok: false, error: `HTTP ${res.status}` });
+        sendResponse({ ok: false, error: `Error de HTTP ${res.status}` });
         return;
       }
       sendResponse({ ok: true, dataUrl: `data:${type};base64,${toBase64(await res.arrayBuffer())}` });

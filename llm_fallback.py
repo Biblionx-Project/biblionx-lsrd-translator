@@ -322,7 +322,7 @@ class LLMFallback:
         if self.provider == "anthropic":
             key = os.environ.get("ANTHROPIC_API_KEY", "")
             if not key:
-                raise RuntimeError("missing key")
+                raise RuntimeError("Falta la clave de API")
             hdr.update({"x-api-key": key, "anthropic-version": "2023-06-01"})
             out = self._post("https://api.anthropic.com/v1/messages", {
                 "model": self.model, "max_tokens": 8, "temperature": 0,
@@ -331,7 +331,7 @@ class LLMFallback:
         if self.provider == "openai":
             key = os.environ.get("OPENAI_API_KEY", "")
             if not key:
-                raise RuntimeError("missing key")
+                raise RuntimeError("Falta la clave de API")
             base = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
             hdr["Authorization"] = "Bearer " + key
             out = self._post(base + "/chat/completions", {
@@ -352,7 +352,7 @@ class LLMFallback:
         if self.provider == "anthropic":
             key = os.environ.get("ANTHROPIC_API_KEY", "")
             if not key:
-                raise RuntimeError("missing key")
+                raise RuntimeError("Falta la clave de API")
             hdr.update({"x-api-key": key, "anthropic-version": "2023-06-01"})
             out = self._post("https://api.anthropic.com/v1/messages", {
                 "model": self.model, "max_tokens": SEMANTIC_MAX_TOKENS, "temperature": 0,
@@ -366,7 +366,7 @@ class LLMFallback:
         if self.provider == "openai":
             key = os.environ.get("OPENAI_API_KEY", "")
             if not key:
-                raise RuntimeError("missing key")
+                raise RuntimeError("Falta la clave de API")
             base = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
             hdr["Authorization"] = "Bearer " + key
             out = self._post(base + "/chat/completions", {
@@ -386,8 +386,10 @@ class LLMFallback:
 if __name__ == "__main__":
     fb = LLMFallback.from_env()
     if not fb.enabled:
-        print("LLM fallback disabled (set BIBLIONX_LLM_PROVIDER to anthropic, openai or ollama).")
+        print("El respaldo de IA está desactivado (configura BIBLIONX_LLM_PROVIDER como anthropic, openai u ollama).")
     else:
-        print(f"LLM fallback enabled: provider={fb.provider} model={fb.model} "
-              f"max_calls={fb.max_calls or 'unlimited'} rate_per_min={fb.rate_per_min or 'off'}")
+        max_calls = fb.max_calls or "sin límite"
+        rate_per_min = fb.rate_per_min or "desactivado"
+        print(f"Respaldo de IA activado: proveedor={fb.provider} modelo={fb.model} "
+              f"máximo_de_llamadas={max_calls} solicitudes_por_minuto={rate_per_min}")
         print(fb.choose("galleta", "quiero una galleta", ["pan", "dulce", "casa"]))

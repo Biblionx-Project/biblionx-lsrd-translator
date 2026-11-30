@@ -24,14 +24,14 @@
       base = u.origin + (u.pathname === "/" ? "" : u.pathname.replace(/\/+$/, ""));
     } catch {
       status.className = "err";
-      status.textContent = "Enter a valid http(s) URL.";
+      status.textContent = "Escribe una URL válida que use http o https.";
       return;
     }
     const local = ["127.0.0.1", "localhost", "[::1]"].includes(new URL(base).hostname);
     if (!local) {
       if (!base.startsWith("https://")) {
         status.className = "err";
-        status.textContent = "Remote servers must use https://. Plain http is only allowed for localhost.";
+        status.textContent = "Los servidores remotos requieren https://. El protocolo http solo se permite para el equipo local.";
         return;
       }
       const pattern = new URL(base).origin + "/*";
@@ -42,12 +42,12 @@
       } catch { granted = false; }
       if (!granted) {
         status.className = "err";
-        status.textContent = "Permission denied for that server, so the setting was not saved.";
+        status.textContent = "Se denegó el permiso para ese servidor; no se guardó la configuración.";
         return;
       }
     }
     await chrome.storage.sync.set({ apiBase: base, speed: Number($("speed").value) });
     status.className = "ok";
-    status.textContent = local ? "Saved." : "Saved. Access to the remote server was granted.";
+    status.textContent = local ? "Configuración guardada." : "Configuración guardada. Se concedió acceso al servidor remoto.";
   });
 })();

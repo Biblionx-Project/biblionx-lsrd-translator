@@ -70,8 +70,8 @@
                                : 'Demasiadas solicitudes. Espera un momento y vuelve a intentarlo.');
       }
       return r.json().catch(function () { return {}; }).then(function (d) {
-        if (r.status >= 500) throw new Error('El servidor tuvo un problema (HTTP ' + r.status + '). Inténtalo de nuevo en unos minutos.');
-        if (!r.ok) throw new Error('la solicitud no es válida (HTTP ' + r.status + ').');
+        if (r.status >= 500) throw new Error('El servidor tuvo un problema (código HTTP ' + r.status + '). Inténtalo de nuevo en unos minutos.');
+        if (!r.ok) throw new Error('La solicitud no es válida (código HTTP ' + r.status + ').');
         return d;
       });
     }).then(function (data) {
@@ -293,7 +293,7 @@
       body: new FormData(form)
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (d) {
-        if (!r.ok) throw new Error(d.error || ('Error HTTP ' + r.status));
+        if (!r.ok) throw new Error(d.error || ('Error de HTTP ' + r.status));
         return d;
       });
     }).then(function () {

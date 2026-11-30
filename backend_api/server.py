@@ -275,7 +275,7 @@ class LSRDApiHandler(BaseHTTPRequestHandler):
             return False
         self.close_connection = True
         retry = max(1, int(wait + 0.999))
-        self._send_bytes(429, json.dumps({"status": "error", "error": "Rate limit exceeded",
+        self._send_bytes(429, json.dumps({"status": "error", "error": "Has superado el límite de solicitudes",
                                           "retry_after_seconds": retry}).encode("utf-8"),
                          "application/json; charset=utf-8",
                          {"Retry-After": str(retry), "Cache-Control": "no-store"})
@@ -323,7 +323,7 @@ class LSRDApiHandler(BaseHTTPRequestHandler):
             with open(file_path, "rb") as f:
                 data = f.read()
         except OSError:
-            self._send_json(404, {"status": "error", "message": "Not found"})
+            self._send_json(404, {"status": "error", "message": "No se encontró el recurso"})
             return
         ext = os.path.splitext(file_path)[1].lower()
         ctype = MIME_TYPES.get(ext) or mimetypes.guess_type(file_path)[0] or "application/octet-stream"
@@ -369,7 +369,7 @@ class LSRDApiHandler(BaseHTTPRequestHandler):
             if METRICS_ENABLED:
                 self._send_json(200, metrics.snapshot())
             else:
-                self._send_json(404, {"status": "error", "message": "Not found"})
+                self._send_json(404, {"status": "error", "message": "No se encontró el recurso"})
             return
 
         if path == "/app":
@@ -385,9 +385,9 @@ class LSRDApiHandler(BaseHTTPRequestHandler):
                 rel += "index.html"
             target = safe_join(WEB_DIR, rel)
             if target is None:
-                self._send_json(403, {"status": "error", "message": "Forbidden"})
+                self._send_json(403, {"status": "error", "message": "Acceso denegado"})
             elif not os.path.isfile(target):
-                self._send_json(404, {"status": "error", "message": "Not found"})
+                self._send_json(404, {"status": "error", "message": "No se encontró el recurso"})
             else:
                 self._send_file(target, "no-cache")
             return
@@ -396,7 +396,7 @@ class LSRDApiHandler(BaseHTTPRequestHandler):
             filename = os.path.basename(urllib.parse.unquote(path))
             target = safe_join(IMAGES_DIR, filename) if filename else None
             if target is None or not os.path.isfile(target):
-                self._send_json(404, {"status": "error", "message": "Image not found"})
+                self._send_json(404, {"status": "error", "message": "No se encontró la imagen"})
             else:
                 self._send_file(target, "public, max-age=604800, immutable")
             return
@@ -406,7 +406,7 @@ class LSRDApiHandler(BaseHTTPRequestHandler):
                 return
             lemma = urllib.parse.unquote(path[len("/api/v1/words/"):]).strip()
             if not lemma or len(lemma) > 100:
-                self._send_json(400, {"status": "error", "message": "Invalid word"})
+                self._send_json(400, {"status": "error", "message": "La palabra no es válida"})
                 return
             tokens = nlp_engine.tokenize(lemma)
             norm_str = tokens[0] if tokens else lemma.lower()
@@ -416,7 +416,7 @@ class LSRDApiHandler(BaseHTTPRequestHandler):
                 self._send_json(200, {"status": "success", "word": sign_info})
             else:
                 self._send_json(404, {"status": "error",
-                                      "message": f"Word '{lemma}' not found in LSRD dictionary"})
+                                      "message": f"No se encontró la palabra '{lemma}' en el diccionario de LSRD"})
             return
 
         if path in ("/", ""):
@@ -434,13 +434,13 @@ class LSRDApiHandler(BaseHTTPRequestHandler):
             })
             return
 
-        self._send_json(404, {"status": "error", "message": "Not found"})
+        self._send_json(404, {"status": "error", "message": "No se encontró el recurso"})
 
     def _post_suggestion(self):
         try:
             content_length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
-            self._send_json(400, {"error": "Invalid Content-Length header"})
+            self._send_json(400, {"error": "El encabezado Content-Length no es válido"})
             return
         if content_length <= 0 or content_length > MAX_SUGGESTION_BYTES:
             self._send_json(413, {"error": f"El archivo excede el límite de {MAX_SUGGESTION_BYTES // 1024 // 1024} MB"})
@@ -560,7 +560,7 @@ class LSRDApiHandler(BaseHTTPRequestHandler):
                         break
                 self._write_suggestions(records_path, records)
         except (OSError, ValueError, json.JSONDecodeError, smtplib.SMTPException) as exc:
-            self.log_error("suggestion email delivery failed (%s)", type(exc).__name__)
+            self.log_error("falló el envío por correo de la sugerencia (%s)", type(exc).__name__)
             self._send_json(502, {
                 "error": "No se pudo enviar el correo. La sugerencia quedó guardada localmente.",
                 "id": suggestion_id,
@@ -587,7 +587,7 @@ class LSRDApiHandler(BaseHTTPRequestHandler):
             self._post_suggestion()
             return
         if path != "/api/v1/translate":
-            self._send_json(404, {"status": "error", "message": "Not found"})
+            self._send_json(404, {"status": "error", "message": "No se encontró el recurso"})
             return
         if self._rate_limited():
             return
@@ -595,41 +595,41 @@ class LSRDApiHandler(BaseHTTPRequestHandler):
         try:
             content_length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
-            self._send_json(400, {"error": "Invalid Content-Length header"})
+            self._send_json(400, {"error": "El encabezado Content-Length no es válido"})
             return
         if content_length < 0:
-            self._send_json(400, {"error": "Invalid Content-Length header"})
+            self._send_json(400, {"error": "El encabezado Content-Length no es válido"})
             return
         if content_length > MAX_BODY_BYTES:
             # Do not read the body; close the connection after replying.
             self.close_connection = True
-            self._send_json(413, {"error": f"Request body too large (max {MAX_BODY_BYTES} bytes)"})
+            self._send_json(413, {"error": f"El cuerpo de la solicitud supera el tamaño máximo permitido (máximo: {MAX_BODY_BYTES} bytes)"})
             return
 
         raw = self.rfile.read(content_length) if content_length else b""
         try:
             payload = json.loads(raw.decode("utf-8"))
         except (ValueError, UnicodeDecodeError):
-            self._send_json(400, {"error": "Invalid JSON payload"})
+            self._send_json(400, {"error": "El contenido JSON no es válido"})
             return
         if not isinstance(payload, dict):
-            self._send_json(400, {"error": "JSON payload must be an object"})
+            self._send_json(400, {"error": "El contenido JSON debe ser un objeto"})
             return
 
         texto = payload.get("texto", "")
         if not isinstance(texto, str) or not texto.strip():
-            self._send_json(400, {"error": "The 'texto' field is required in the JSON payload"})
+            self._send_json(400, {"error": "El campo 'texto' es obligatorio en el contenido JSON"})
             return
         if len(texto) > MAX_TEXT_CHARS:
-            self._send_json(413, {"error": f"'texto' exceeds {MAX_TEXT_CHARS} characters"})
+            self._send_json(413, {"error": f"El campo 'texto' supera el máximo de {MAX_TEXT_CHARS} caracteres"})
             return
 
         try:
             nlp_result = nlp_engine.process(texto)
             sequence_signs = translator.translate_sequence(nlp_result["secuencia_lsrd"])
         except Exception:
-            self.log_error("translation pipeline failed", )
-            self._send_json(500, {"error": "Internal translation error"})
+            self.log_error("falló el proceso de traducción")
+            self._send_json(500, {"error": "Error interno durante la traducción"})
             return
 
         base = f"{self._scheme()}://{self._safe_host()}"
